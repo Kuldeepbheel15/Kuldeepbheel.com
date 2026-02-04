@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --primary:#05d9e8;
+      --secondary:#00a2ff;
+      --dark:#000;
+      --darker:#0a0a0a;
+      --text:#e6f7ff;
+      --text-secondary:#a9c6d4;
+      --outline:rgba(5,217,232,.25);
+      --glow:0 0 18px rgba(5,217,232,.25);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;
+      color:var(--text);
+      background:radial-gradient(1200px 600px at 20% 10%, rgba(5,217,232,.10), transparent 55%),
+                 radial-gradient(900px 500px at 80% 20%, rgba(0,162,255,.10), transparent 55%),
+                 #05050a;
+      min-height:100vh;
+      padding:18px;
+    }
+    .wrap{max-width:1100px;margin:0 auto}
+    .card{
+      background:rgba(0,0,0,.65);
+      border:1px solid var(--outline);
+      border-radius:20px;
+      box-shadow:var(--glow);
+      padding:18px;
+    }
+    h1{margin:0 0 6px;font-size:34px;letter-spacing:.5px}
+    .sub{color:var(--text-secondary);line-height:1.35;margin:0 0 16px}
+    .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+    .pill{
+      flex:1 1 260px;
+      padding:12px 14px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.10);
+      background:rgba(0,0,0,.35);
+      color:var(--text);
+    }
+    input.pill{outline:none}
+    .btn{
+      appearance:none;border:none;cursor:pointer;
+      padding:12px 16px;border-radius:14px;
+      font-weight:700;
+      transition:transform .15s ease, box-shadow .15s ease;
+      display:inline-flex;align-items:center;justify-content:center;gap:10px;
+      min-width:140px;
+    }
+    .btn:active{transform:scale(.98)}
+    .btn-primary{background:var(--primary);color:#001014;box-shadow:0 0 18px rgba(5,217,232,.20)}
+    .btn-ghost{background:transparent;color:var(--text);border:1px solid rgba(255,255,255,.14)}
+    .btn-danger{background:#ff4d6d;color:#120008}
+    .section-title{margin:20px 0 10px;font-size:22px}
+    .table-wrap{overflow:auto;border-radius:14px;border:1px solid rgba(255,255,255,.10)}
+    table{width:100%;border-collapse:collapse;min-width:820px;background:rgba(0,0,0,.25)}
+    th,td{padding:12px 12px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left;white-space:nowrap}
+    th{color:var(--text-secondary);font-weight:700}
+    td .mini{font-size:.9rem;color:var(--text-secondary)}
+    .status{display:inline-block;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.14);font-size:.82rem}
+    .status.pending{color:#ffd166;border-color:rgba(255,209,102,.25);background:rgba(255,209,102,.08)}
+    .status.approved{color:#06d6a0;border-color:rgba(6,214,160,.25);background:rgba(6,214,160,.08)}
+    .msg{margin-top:12px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.12);display:none}
+    .msg.ok{color:var(--primary)}
+    .msg.err{color:#ff6b6b}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+    a.homeLink{color:var(--primary);text-decoration:none}
+    @media (max-width:600px) {
+      h1{font-size:28px}
+      .btn{min-width:0;flex:1 1 140px}
+      table{min-width:860px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="topbar">
+        <div>
+          <h1>Admin Dashboard</h1>
+          <p class="sub">Login → Pending Orders → Approve (password+expiry) → Email sent. You can also delete fake/unwanted orders.</p>
+        </div>
+        <div><a class="homeLink" href="index.html"><i class="fa-solid fa-arrow-left"></i> Back to Home</a></div>
+      </div>
+
+      <div class="row">
+        <input class="pill" id="adminEmail" type="email" value="kuldeep7037k@gmail.com" readonly>
+        <input class="pill" id="adminPass" type="password" placeholder="Admin password">
+        <button class="btn btn-primary" id="loginBtn"><i class="fa-solid fa-right-to-bracket"></i> Login</button>
+        <button class="btn btn-ghost" id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+        <button class="btn btn-ghost" id="refreshBtn"><i class="fa-solid fa-rotate"></i> Refresh</button>
+      </div>
+
+      <div class="msg" id="msgBox"></div>
+
+      <h2 class="section-title">Pending Orders</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Service</th>
+              <th>Email</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody">
+            <tr><td colspan="6" class="mini">Login and press Refresh.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- EmailJS (client-side) -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+    import {
+      getFirestore, collection, query, where, orderBy, getDocs,
+      doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAmT2Nx9gXclJQ-s4KgAUuep1L6GV4ZI3I",
+      authDomain: "tools-9aecb.firebaseapp.com",
+      projectId: "tools-9aecb",
+      storageBucket: "tools-9aecb.firebasestorage.app",
+      messagingSenderId: "503175553620",
+      appId: "1:503175553620:web:f74b18623aad60336c43c1",
+      measurementId: "G-LVCGLQSV3F"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // EmailJS keys (your latest)
+    const EMAILJS_PUBLIC_KEY = "nq9Iwgj6fhmEws0iZ";
+    const EMAILJS_SERVICE_ID = "service_4c5cywy";
+    const EMAILJS_TEMPLATE_ID = "template_4xqhlme";
+
+    // WhatsApp fallback (your business number with country code)
+    const YOUR_WA_FALLBACK = "917340157037";
+
+    // Init EmailJS
+    try { emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY }); } catch(e){}
+
+    const el = (id)=>document.getElementById(id);
+    const msgBox = el("msgBox");
+    const ordersBody = el("ordersBody");
+
+    function showMsg(text, ok=true) {
+      msgBox.style.display = "block";
+      msgBox.className = "msg " + (ok ? "ok" : "err");
+      msgBox.textContent = text;
+    }
+
+    function normalizeWaNumber(raw){
+      const digits = String(raw || "").replace(/\D/g,"");
+      if (!digits) return YOUR_WA_FALLBACK;
+      if (digits.length === 10) return "91" + digits;   // ✅ India fix
+      return digits;
+    }
+
+    function waDraft(rawNumber, msg){
+      const to = normalizeWaNumber(rawNumber);
+      window.open("https://wa.me/" + to + "?text=" + encodeURIComponent(msg), "_blank");
+    }
+
+    function hoursFromNow(hours){
+      const h = Math.max(1, Number(hours || 24));
+      return Timestamp.fromDate(new Date(Date.now() + h*60*60*1000));
+    }
+
+    function downloadPageLink(orderId){
+      const base = location.origin + location.pathname.replace("admin.html","");
+      return base + "download.html?order=" + encodeURIComponent(orderId);
+    }
+
+    async function sendApprovalEmail({toEmail, orderId, serviceName, amount, expiryText, downloadUrl}){
+      if(!toEmail) return null;
+      const params = {
+        to_email: toEmail,
+        order_id: orderId,
+        service_name: serviceName,
+        amount: amount,
+        expiry: expiryText,
+        download_url: downloadUrl
+      };
+      return emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params);
+    }
+
+    async function loadOrders(){
+      ordersBody.innerHTML = '<tr><td colspan="6" class="mini">Loading…</td></tr>';
+      try{
+        const q = query(
+          collection(db, "orders"),
+          orderBy("createdAt","desc")
+        );
+        const snap = await getDocs(q);
+
+        if(snap.empty){
+          ordersBody.innerHTML = '<tr><td colspan="6" class="mini">No pending orders.</td></tr>';
+          return;
+        }
+
+        ordersBody.innerHTML = "";
+        snap.forEach((docSnap)=>{
+          const d = docSnap.data();
+          const isPending = (d.status === "pending" || !d.status) && !d.paid;
+          if(!isPending) return;
+          const id = docSnap.id;
+          const orderId = d.orderId || id;
+          const service = d.service || "-";
+          const email = d.email || "-";
+          const amount = d.price ?? d.amount ?? 0;
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${orderId}</td>
+            <td>${service}</td>
+            <td>${email}</td>
+            <td>₹${amount}</td>
+            <td><span class="status pending">pending</span></td>
+            <td>
+              <button class="btn btn-primary" data-act="approve" data-id="${id}">Approve + Email</button>
+              <button class="btn btn-danger" data-act="delete" data-id="${id}">Delete</button>
+            </td>
+          `;
+          ordersBody.appendChild(tr);
+        });
+
+      }catch(e){
+        console.error(e);
+        ordersBody.innerHTML = '<tr><td colspan="6" class="mini">Error loading orders.</td></tr>';
+        showMsg("Failed to load orders: " + (e?.message || e) + ". If it says INDEX, use the index method OR use this fixed admin (no index).", false);
+      }
+    }
+
+    async function approveOrder(privateDocId){
+      const orderRef = doc(db, "orders", privateDocId);
+      const snap = await getDoc(orderRef);
+      if(!snap.exists()){
+        showMsg("Order not found.", false);
+        return;
+      }
+      const o = snap.data();
+      const orderId = o.orderId || privateDocId;
+      const serviceName = o.service || "Service";
+      const amount = Number(o.price ?? o.amount ?? 0);
+      const email = o.email || "";
+      const buyerPhone = o.buyerPhone || o.phone || "";
+
+      const expiryHours = Number(prompt("Expiry in hours? (example: 24)", "24") || "24");
+      if(!expiryHours || expiryHours < 1){
+        showMsg("Approval cancelled.", false);
+        return;
+      }
+
+      const link = (prompt("Direct download link for this order:", (o.downloadLink || "")) || "").trim();
+      if(!link){
+        showMsg("Approval cancelled (missing download link).", false);
+        return;
+      }
+
+      const expiry = hoursFromNow(expiryHours);
+
+      await updateDoc(orderRef, {
+        paid: true,
+        used: false,
+        expiry,
+        downloadLink: link,
+        status: "approved",
+        approvedAt: serverTimestamp()
+      });
+
+      await setDoc(doc(db,"order_public",orderId), {
+        orderId,
+        service: serviceName,
+        price: amount,
+        downloadLink: link,
+        paid: true,
+        used: false,
+        expiry,
+        status: "approved",
+        approvedAt: serverTimestamp()
+      }, { merge:true });
+
+      const downloadUrl = downloadPageLink(orderId);
+      const expiryText = expiry.toDate().toLocaleString();
+
+      const waMsg =
+`✅ Approved
+
+Order: ${orderId}
+Service: ${serviceName}
+Amount: ₹${amount}
+Valid till: ${expiryText}
+
+Download page: ${downloadUrl}`;
+      waDraft(buyerPhone, waMsg);
+
+      try{
+        await sendApprovalEmail({
+          toEmail: email,
+          orderId,
+          serviceName,
+          amount: "₹" + amount,
+          expiryText,
+          downloadUrl
+        });
+        await updateDoc(orderRef, { emailSent: true, emailSentAt: serverTimestamp() });
+        showMsg("Approved ✅ WhatsApp opened + Email sent.", true);
+      }catch(e){
+        console.error(e);
+        await updateDoc(orderRef, { emailSent: false, emailError: String(e?.message || e), emailAttemptedAt: serverTimestamp() });
+        showMsg("Approved ✅ WhatsApp opened, but Email failed. Check EmailJS template variables.", false);
+      }
+
+      await loadOrders();
+    }
+
+    async function deleteOrder(privateDocId){
+      const ok = confirm("Delete this order?");
+      if(!ok) return;
+
+      const orderRef = doc(db,"orders",privateDocId);
+      const snap = await getDoc(orderRef);
+      let orderId = privateDocId;
+      if(snap.exists()){
+        const o = snap.data();
+        orderId = o.orderId || privateDocId;
+      }
+
+      try{ await deleteDoc(orderRef); }catch(e){ console.warn(e); }
+      try{ await deleteDoc(doc(db,"order_public",orderId)); }catch(e){ console.warn(e); }
+
+      showMsg("Order deleted ✅", true);
+      await loadOrders();
+    }
+
+    el("loginBtn").addEventListener("click", async () => {
+      const email = el("adminEmail").value.trim();
+      const pass = el("adminPass").value;
+      if (!pass) return showMsg("Enter admin password.", false);
+
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        showMsg("Logged in ✅ Now press Refresh.", true);
+      } catch (e) {
+        console.error(e);
+        showMsg("Login failed. Check password / Email+Password enabled.", false);
+      }
+    });
+
+    el("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      showMsg("Logged out.", true);
+      ordersBody.innerHTML = '<tr><td colspan="6" class="mini">Login and press Refresh.</td></tr>';
+    });
+
+    el("refreshBtn").addEventListener("click", async () => {
+      if(!auth.currentUser){
+        showMsg("Please login first.", false);
+        return;
+      }
+      await loadOrders();
+    });
+
+    ordersBody.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const act = btn.getAttribute("data-act");
+      const id = btn.getAttribute("data-id");
+      if (!act || !id) return;
+
+      if (!auth.currentUser) {
+        showMsg("Please login first.", false);
+        return;
+      }
+
+      try {
+        if (act === "approve") await approveOrder(id);
+        if (act === "delete") await deleteOrder(id);
+      } catch (err) {
+        console.error(err);
+        showMsg("Action failed. Check Firestore rules / console.", false);
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        showMsg("Signed in as " + user.email, true);
+      }
+    });
+</script>
+</body>
+</html>

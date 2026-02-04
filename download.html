@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Download</title>
+  <style>
+    body{background:#000;color:#fff;font-family:Arial;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+    .box{max-width:520px;width:100%;border:1px solid #05d9e8;padding:24px;text-align:center;box-shadow:0 0 35px rgba(5,217,232,.25)}
+    h2{color:#05d9e8;margin:0 0 8px}
+    .muted{color:#9ca3af;font-size:13px}
+    .err{color:#ff4d4d;margin-top:10px}
+    .ok{color:#22c55e;margin-top:10px}
+    a.btn{display:inline-block;margin-top:16px;padding:12px 18px;background:#05d9e8;color:#000;text-decoration:none;font-weight:bold}
+    button{margin-top:12px;padding:12px 18px;background:#111;border:1px solid #05d9e8;color:#05d9e8;font-weight:bold;cursor:pointer}
+  </style>
+</head>
+<body>
+
+<div class="box">
+  <h2>Secure Download</h2>
+  <div class="muted">Open with your order link: <b>download.html?order=ORD-xxxx</b></div>
+
+  <div id="info" class="muted" style="margin-top:12px;"></div>
+  <div id="status" class="err"></div>
+
+  <div id="actions" style="display:none;">
+    <a id="dlBtn" class="btn" href="#" target="_blank" rel="noopener">Download</a><br/>
+    <button id="markUsedBtn">I downloaded (lock link)</button>
+    <div class="muted" style="margin-top:10px;">One-time use enabled.</div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+  import { getFirestore, doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAmT2Nx9gXclJQ-s4KgAUuep1L6GV4ZI3I",
+    authDomain: "tools-9aecb.firebaseapp.com",
+    projectId: "tools-9aecb",
+    storageBucket: "tools-9aecb.firebasestorage.app",
+    messagingSenderId: "503175553620",
+    appId: "1:503175553620:web:f74b18623aad60336c43c1",
+    measurementId: "G-LVCGLQSV3F"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const params = new URLSearchParams(location.search);
+  const orderId = params.get("order");
+
+  const infoEl = document.getElementById("info");
+  const statusEl = document.getElementById("status");
+  const actionsEl = document.getElementById("actions");
+  const dlBtn = document.getElementById("dlBtn");
+  const markUsedBtn = document.getElementById("markUsedBtn");
+
+  if(!orderId){
+    statusEl.textContent = "Missing order id.";
+    throw new Error("Missing order id");
+  }
+
+  infoEl.textContent = "Checking order: " + orderId;
+
+  const ref = doc(db, "order_public", orderId);
+  const snap = await getDoc(ref);
+
+  if(!snap.exists()){
+    statusEl.textContent = "Order not found / not approved yet.";
+    throw new Error("Not found");
+  }
+
+  const o = snap.data();
+  const now = new Date();
+
+  if(!o.paid){
+    statusEl.textContent = "Not approved yet. Please contact support.";
+    throw new Error("Not approved");
+  }
+
+  const exp = o.expiry?.toDate ? o.expiry.toDate() : null;
+  if(exp && now > exp){
+    statusEl.textContent = "Link expired. Contact support.";
+    throw new Error("Expired");
+  }
+
+  if(o.used){
+    statusEl.textContent = "This link is already used (one-time). Contact support.";
+    throw new Error("Used");
+  }
+
+  if(!o.downloadLink){
+    statusEl.textContent = "Download link missing. Contact support.";
+    throw new Error("No link");
+  }
+
+  statusEl.className = "ok";
+  statusEl.textContent = "Approved ✅";
+  infoEl.textContent = `Service: ${o.service || "-"} | Price: ₹${o.price ?? "-"} | Valid till: ${exp ? exp.toLocaleString() : "-"}`;
+
+  dlBtn.href = o.downloadLink;
+  actionsEl.style.display = "block";
+
+  markUsedBtn.addEventListener("click", async ()=>{
+    try{
+      await updateDoc(ref, { used: true, usedAt: serverTimestamp() });
+      actionsEl.style.display = "none";
+      statusEl.className = "ok";
+      statusEl.textContent = "Locked ✅ (used=true)";
+    }catch(e){
+      statusEl.className = "err";
+      statusEl.textContent = "Failed to lock. Try again.";
+      console.error(e);
+    }
+  });
+</script>
+
+</body>
+</html>
